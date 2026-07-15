@@ -1,7 +1,7 @@
 # Introduction
 
 This is a project that takes your live feed from the webcam u use and then detects your hands using the mediapipe library and then it detects your hands and lets u add a cool moasic effect on the live feed 
-
+# Note: Wait for the website to ask for allow to use the webcam and click allow to use the webcam otherwise the website wont work 
 # Moasic feed
 
 The moasic feed only works between the rectangle formed by the index finger and the thumb of both the hands 
