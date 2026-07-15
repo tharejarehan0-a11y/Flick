@@ -9,6 +9,7 @@ import {
 export default function App() {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
+  const sourceCanvasRef = useRef(null);
 
   useEffect(() => {
     let handLandmarker;
@@ -45,77 +46,157 @@ export default function App() {
       let lastVideoTime = -1;
 
       
-      function renderLoop() {
-        if (video.currentTime !== lastVideoTime) {
-          
-          const canvas = canvasRef.current;
-          const ctx = canvas.getContext("2d");
-          const connections = [
-              [0,1],[1,2],[2,3],[3,4],
+// Hidden canvas used only for reading webcam pixels
+const sourceCanvas = document.createElement("canvas");
+sourceCanvas.width = 800;
+sourceCanvas.height = 600;
 
-              [0,5],[5,6],[6,7],[7,8],
+const sourceCtx = sourceCanvas.getContext("2d");
 
-              [5,9],[9,10],[10,11],[11,12],
+sourceCanvasRef.current = {
+  canvas: sourceCanvas,
+  ctx: sourceCtx,
+};
 
-              [9,13],[13,14],[14,15],[15,16],
+function renderLoop() {
+  if (video.currentTime !== lastVideoTime) {
 
-              [13,17],[17,18],[18,19],[19,20],
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
 
-              [0,17]
-        ];
+    const sourceCanvas = sourceCanvasRef.current.canvas;
+    const sourceCtx = sourceCanvasRef.current.ctx;
 
-          ctx.clearRect(0,0,canvas.width,canvas.height);
+    // Copy webcam frame into hidden canvas
+    sourceCtx.drawImage(video, 0, 0, sourceCanvas.width, sourceCanvas.height);
 
-          
-          const results = handLandmarker.detectForVideo(
-            video,
-            performance.now()
-          );
-          console.clear()
-          console.log(results);
-          const lefthand = results.landmarks[0]
-          const righthand = results.landmarks[1]
+    // Show the normal webcam on the visible canvas
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-          for ( const hands of results.landmarks){
-            for ( const point of hands){
-              const x = point.x * canvas.width;
-              const y = point.y * canvas.height;
-              
-              ctx.beginPath();
-              ctx.arc(x , y , 8 , 0 , Math.PI * 2);
-              ctx.fillStyle="red";
-              ctx.fill();
-            }
-          }
+    const connections = [
+      [0,1],[1,2],[2,3],[3,4],
+      [0,5],[5,6],[6,7],[7,8],
+      [5,9],[9,10],[10,11],[11,12],
+      [9,13],[13,14],[14,15],[15,16],
+      [13,17],[17,18],[18,19],[19,20],
+      [0,17]
+    ];
 
-          for (const hands of results.landmarks){
-            for(const [start , end] of connections){
-              const p1 = hands[start]
-              const p2 = hands[end]
+    const results = handLandmarker.detectForVideo(
+      video,
+      performance.now()
+    );
 
-              ctx.beginPath();
-              ctx.moveTo(
-                p1.x * canvas.width,
-                p1.y * canvas.height
-              );
-              ctx.lineTo(
-                p2.x * canvas.width,
-                p2.y * canvas.height
-              )
+    if (results.landmarks.length < 2) {
+      lastVideoTime = video.currentTime;
+      animationFrameId = requestAnimationFrame(renderLoop);
+      return;
+    }
 
-              ctx.strokeStyle="green"
-              ctx.lineWidth=5;
+    const leftHand = results.landmarks[0];
+    const rightHand = results.landmarks[1];
 
-              ctx.stroke();
-            }
-          }
+    const leftThumb = leftHand[4];
+    const leftIndex = leftHand[8];
+    const rightThumb = rightHand[4];
+    const rightIndex = rightHand[8];
 
+    const leftThumbX = leftThumb.x * canvas.width;
+    const leftThumbY = leftThumb.y * canvas.height;
 
-          lastVideoTime = video.currentTime;
-        }
+    const leftIndexX = leftIndex.x * canvas.width;
+    const leftIndexY = leftIndex.y * canvas.height;
 
-        animationFrameId = requestAnimationFrame(renderLoop);
+    const rightThumbX = rightThumb.x * canvas.width;
+    const rightThumbY = rightThumb.y * canvas.height;
+
+    const rightIndexX = rightIndex.x * canvas.width;
+    const rightIndexY = rightIndex.y * canvas.height;
+
+    const minX = Math.floor(Math.min(leftThumbX, leftIndexX, rightThumbX, rightIndexX));
+    const maxX = Math.floor(Math.max(leftThumbX, leftIndexX, rightThumbX, rightIndexX));
+
+    const minY = Math.floor(Math.min(leftThumbY, leftIndexY, rightThumbY, rightIndexY));
+    const maxY = Math.floor(Math.max(leftThumbY, leftIndexY, rightThumbY, rightIndexY));
+
+    const width = maxX - minX;
+    const height = maxY - minY;
+
+    // Read webcam pixels (NOT the visible canvas)
+    const imageData = sourceCtx.getImageData(minX, minY, width, height);
+
+    const data = imageData.data;
+
+    const blockSize = 10;
+
+    // Draw mosaic
+    for (let y = 0; y < height; y += blockSize) {
+      for (let x = 0; x < width; x += blockSize) {
+
+        const index = ((y * width) + x) * 4;
+
+        const r = data[index];
+        const g = data[index + 1];
+        const b = data[index + 2];
+
+        ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+
+        ctx.fillRect(
+          minX + x,
+          minY + y,
+          blockSize,
+          blockSize
+        );
       }
+    }
+
+    // Draw landmarks
+    for (const hand of results.landmarks) {
+
+      for (const point of hand) {
+
+        ctx.beginPath();
+        ctx.arc(
+          point.x * canvas.width,
+          point.y * canvas.height,
+          8,
+          0,
+          Math.PI * 2
+        );
+
+        ctx.fillStyle = "red";
+        ctx.fill();
+      }
+
+      for (const [start, end] of connections) {
+
+        const p1 = hand[start];
+        const p2 = hand[end];
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+          p1.x * canvas.width,
+          p1.y * canvas.height
+        );
+
+        ctx.lineTo(
+          p2.x * canvas.width,
+          p2.y * canvas.height
+        );
+
+        ctx.strokeStyle = "lime";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+    }
+
+    lastVideoTime = video.currentTime;
+  }
+
+  animationFrameId = requestAnimationFrame(renderLoop);
+}
 
       renderLoop();
     }
@@ -128,7 +209,7 @@ export default function App() {
   }, []);
 
   return (
-    <div>
+    <div className="flex justify-center">
       <video
         ref={videoRef}
         autoPlay
