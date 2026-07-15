@@ -209,7 +209,14 @@ function renderLoop() {
   }, []);
 
   return (
-    <div className="flex justify-center">
+    <div className="flex flex-col justify-center items-center">
+      <div>
+        <h1 className="text-8xl" style={{fontFamily:"Yesteryear", color:"white", marginTop:"50px"}}>
+          Moasic Effect
+        </h1>
+      </div>
+      <div className="relative">
+
       <video
         ref={videoRef}
         autoPlay
@@ -217,8 +224,13 @@ function renderLoop() {
         style={{
           width: "800px",
           transform: "scaleX(-1)",
+          marginTop:"50px",
+          marginBottom:"100px",
+          borderRadius:"50px",
+          border:"20px solid white",
+          boxShadow:"40px 40px 15px grey",
         }}
-      />
+        />
       <canvas 
         ref={canvasRef}
         width={800}
@@ -226,10 +238,22 @@ function renderLoop() {
         style={{
           position:"absolute",
           left:0,
-          top:0,
+          top:50,
           transform:"scaleX(-1)",
+          borderRadius:"50px",
+          border:"20px solid white",
+          boxShadow:"40px 40px 5px white",
         }}
-      />
+        />
+        </div>
+        <div className="justify-center flex items-center text-3xl text-white font-mono">
+          <ul>
+            <li>. Get both your hands onto the frame</li>
+            <li>. Your index finger and thumb of both the hand controls the rectangle</li>
+            <li>. control the rectangle using those</li>
+            <li>. Enjoy your time moasing yourself</li>
+          </ul>
+        </div>
     </div>
   );
 }
